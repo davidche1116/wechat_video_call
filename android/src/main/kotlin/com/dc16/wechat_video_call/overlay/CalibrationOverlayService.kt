@@ -5,6 +5,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.pm.ServiceInfo
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -48,6 +49,7 @@ class CalibrationOverlayService : Service() {
     companion object {
         const val ACTION_START = "com.dc16.wechat_video_call.action.START_CALIBRATION"
         const val ACTION_STOP = "com.dc16.wechat_video_call.action.STOP_CALIBRATION"
+        private const val NOTIFICATION_ID = 40721
 
         private const val GREEN = "#07C160"
         private const val GREEN_DARK = "#05A050"
@@ -114,7 +116,7 @@ class CalibrationOverlayService : Service() {
                     stopSelfSafely()
                     return START_NOT_STICKY
                 }
-                startAsForeground()
+                if (!startAsForeground()) return START_NOT_STICKY
                 store.loadOrInit()
                 wizardIndex = firstIncompleteIndex()
                 showCard()
@@ -261,6 +263,7 @@ class CalibrationOverlayService : Service() {
 
     private fun stopSelfSafely() {
         mainHandler.removeCallbacksAndMessages(null)
+        WeChatCallService.instance?.cancelPrepare()
         hideRecordUi()
         hideCard()
         PluginEventBus.calibrationActive = false
@@ -269,34 +272,61 @@ class CalibrationOverlayService : Service() {
     }
 
     @Suppress("DEPRECATION")
-    private fun startAsForeground() {
-        try {
-            val channelId = "wvc_calibration"
-            val notification: Notification
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val nm = getSystemService(NotificationManager::class.java)
-                nm?.createNotificationChannel(
-                    NotificationChannel(channelId, "坐标校准", NotificationManager.IMPORTANCE_LOW),
+    private fun startAsForeground(): Boolean {
+        val notification = calibrationNotification()
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
                 )
-                notification = Notification.Builder(this, channelId)
-                    .setContentTitle("微信坐标校准")
-                    .setContentText("请在悬浮窗中录点")
-                    .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-                    .setOngoing(true)
-                    .build()
             } else {
-                notification = Notification.Builder(this)
-                    .setContentTitle("微信坐标校准")
-                    .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-                    .build()
+                startForeground(NOTIFICATION_ID, notification)
             }
-            startForeground(40721, notification)
-        } catch (_: Exception) {
+            true
+        } catch (e: Exception) {
+            android.util.Log.e("WvcCalibration", "startForeground failed: ${e.message}")
+            val fallback = runCatching { startForeground(NOTIFICATION_ID, notification) }.isSuccess
+            if (!fallback) {
+                PluginEventBus.emitFailed(
+                    com.dc16.wechat_video_call.config.ErrorCodes.SERVICE_NOT_CONNECTED,
+                    null,
+                    "无法以前台服务显示校准窗: ${e.message}",
+                )
+                stopSelfSafely()
+                false
+            } else {
+                true
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun calibrationNotification(): Notification {
+        val channelId = "wvc_calibration"
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = getSystemService(NotificationManager::class.java)
+            nm?.createNotificationChannel(
+                NotificationChannel(channelId, "坐标校准", NotificationManager.IMPORTANCE_LOW),
+            )
+            Notification.Builder(this, channelId)
+                .setContentTitle("微信坐标校准")
+                .setContentText("请在悬浮窗中录点")
+                .setSmallIcon(android.R.drawable.ic_menu_mylocation)
+                .setOngoing(true)
+                .build()
+        } else {
+            Notification.Builder(this)
+                .setContentTitle("微信坐标校准")
+                .setSmallIcon(android.R.drawable.ic_menu_mylocation)
+                .build()
         }
     }
 
     override fun onDestroy() {
         mainHandler.removeCallbacksAndMessages(null)
+        WeChatCallService.instance?.cancelPrepare()
         hideRecordUi()
         hideCard()
         PluginEventBus.calibrationActive = false
@@ -308,11 +338,10 @@ class CalibrationOverlayService : Service() {
 
     private fun firstIncompleteIndex(): Int {
         val cfg = store.loadOrInit()
-        val idx = wizardOrder.indexOfFirst { id ->
+        return StepIds.firstIncompleteIndex { id ->
             val required = cfg.step(id)?.required ?: CallConfig.defaultRequired(id)
             required && !cfg.hasCoord(id)
         }
-        return idx.coerceAtLeast(0)
     }
 
     private fun guideFor(id: String): String = when (id) {

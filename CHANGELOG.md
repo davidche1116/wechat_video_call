@@ -1,3 +1,37 @@
+## 2.2.0
+
+### Fixed
+
+- Clipboard failures emit a single `sessionFailed` (`WVC_0010`). They previously
+  emitted that event twice.
+- Closing the calibration wizard cancels its delayed taps. Those taps used to
+  keep firing on the accessibility service after the overlay was gone.
+- Reopening the wizard after every required point is recorded stays on the last
+  step instead of jumping back to the first step.
+- `dispatchGesture` strokes are clamped inside the screen and have a 1px length.
+  A zero-length path, or a point outside the display, is rejected on some
+  Android versions.
+- The calibration foreground service passes
+  `FOREGROUND_SERVICE_TYPE_SPECIAL_USE` on Android 14+ (API 34). The previous
+  two-argument `startForeground` is only the fallback.
+- Accessibility-service detection tolerates spaces and the `package/.Class`
+  form used by some OEMs.
+- WeChat package lookup uses the Android 13 `PackageInfoFlags` API. The manifest
+  `<queries>` entry for `com.tencent.mm` is still required.
+- Starting a dial while another dial is running replaces it and emits
+  `WVC_0019` (`sessionReplaced`) for the old session.
+- `WeChatVideoCall.events` is a broadcast stream, so more than one listener
+  can subscribe.
+- The example log prints `errorCode` and `message` when the native side sends them.
+
+### Compatibility
+
+- Public method signatures are unchanged. `videoCall` / `voiceCall` still return
+  `true` when the session *starts*, not when the callee answers. Listen to
+  `events` for `sessionSuccess` / `sessionFailed`.
+- `WVC_0019` is a new error code. Hosts that already ignore unknown codes need
+  no change.
+
 ## 2.1.0
 
 ### Changed

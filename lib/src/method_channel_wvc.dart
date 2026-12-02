@@ -19,9 +19,14 @@ class MethodChannelWvc extends WeChatVideoCallPlatform {
 
   @override
   Stream<WeChatCallEvent> get events {
-    _events ??= eventChannel.receiveBroadcastStream().map(
-      (e) => WeChatCallEvent.fromMap(Map<dynamic, dynamic>.from(e as Map)),
-    );
+    // `map` makes a single-subscription stream. Hosts often listen from
+    // more than one widget, so publish a broadcast stream.
+    _events ??= eventChannel
+        .receiveBroadcastStream()
+        .map(
+          (e) => WeChatCallEvent.fromMap(Map<dynamic, dynamic>.from(e as Map)),
+        )
+        .asBroadcastStream();
     return _events!;
   }
 

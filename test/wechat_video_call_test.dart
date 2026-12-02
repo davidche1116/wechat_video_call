@@ -210,6 +210,7 @@ void main() {
         WvcErrorCodes.hangupCoordMissing,
         WvcErrorCodes.backLimit,
         WvcErrorCodes.notImplemented,
+        WvcErrorCodes.sessionReplaced,
       ];
       for (final c in codes) {
         expect(WeChatVideoCall.errorMessage(c), isNot(c), reason: c);
@@ -336,6 +337,26 @@ void main() {
       expect(args['toast'], false);
       expect(args['delayScale'], 2.0);
       expect(args['pauseAfterStepMs'], 30);
+    });
+
+    test('null native result is false, not a throw', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('wechat_video_call'), (
+            call,
+          ) async {
+            return null;
+          });
+      final mc = MethodChannelWvc();
+      expect(await mc.cancel(), false);
+      expect(await mc.isWeChatInstalled(), false);
+    });
+
+    test('events can be listened to twice', () async {
+      final mc = MethodChannelWvc();
+      final a = mc.events.listen((_) {});
+      final b = mc.events.listen((_) {});
+      await a.cancel();
+      await b.cancel();
     });
 
     test('setCoordinate sends key/fx/fy', () async {

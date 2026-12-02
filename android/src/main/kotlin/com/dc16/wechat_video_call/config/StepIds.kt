@@ -32,6 +32,20 @@ object StepIds {
         HANG_UP,
     )
 
+    /**
+     * Index of the first required step that still has no coordinate.
+     * When every required step is recorded, returns the last wizard index
+     * (not 0) so reopening the wizard does not jump back to the first step.
+     */
+    fun firstIncompleteIndex(
+        order: List<String> = WIZARD_ORDER,
+        isRequiredMissing: (String) -> Boolean,
+    ): Int {
+        if (order.isEmpty()) return 0
+        val idx = order.indexOfFirst(isRequiredMissing)
+        return if (idx < 0) order.lastIndex else idx
+    }
+
     /** Legacy setCoordinate key mapping. */
     fun mapLegacyKey(key: String): String = when (key) {
         "pastePopup" -> PASTE_BUBBLE

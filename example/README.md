@@ -22,7 +22,7 @@ flutter run
 3. **Calibration wizard** — launches the plugin's floating calibration UI over WeChat.
 4. **Config IO** — export / import schemaVersion-2 JSON, reset one step or all.
 5. **Dial flow** — `videoCall` / `voiceCall` / `cancel` / `hangUp`.
-6. **Event log** — live EventChannel stream (`sessionStarted`, `stepProgress`, `sessionFailed`, …).
+6. **Event log** — live EventChannel stream. Failures show `errorCode` and `message` (`sessionFailed`, `WVC_0010`, …).
 
 ## Notes
 

@@ -23,6 +23,29 @@ Flutter 插件：在 Android 上通过**用户校准的手势坐标**自动拨�
 - Android `minSdk` 24，`compileSdk` / `targetSdk` 36
 - 已安装并登录微信
 - 无障碍服务 + 悬浮窗权限
+- Android 13+ 通知权限，否则校准前台服务的通知无法显示
+
+## 启用步骤
+
+1. 安装并登录微信。
+2. 调用 `requestAccessibilityPermission()`，在系统无障碍设置里打开 **微信自动拨打**。
+   Android 13+ 侧载应用可能被「受限设置」拦住：先到应用信息菜单里允许受限设置，再打开本服务。
+3. 调用 `requestOverlayPermission()`，允许显示在其他应用上层。悬浮窗只给校准向导用，拨打本身不需要。
+4. Android 13+ 在系统询问时允许通知。向导以 `specialUse` 前台服务运行。
+5. 每台设备、每种微信语言、每种微信布局都要跑一次 `openCalibrationWizard()`，录完必录点。
+6. 调用 `videoCall` / `voiceCall`。返回 `true` 只表示会话已开始。结果看 `events` 里的 `sessionSuccess` / `sessionFailed`。
+
+服务只申请 `canPerformGestures`，不读取窗口节点树。清单里声明了对 `com.tencent.mm` 的 `<queries>`，否则 Android 11+ 的软件包可见性会认为未安装微信。
+
+## 限制
+
+- 新版微信封锁无障碍节点，本插件**不按文案查找控件**。搜索、粘贴、通话按钮都回放你录下的坐标。微信改成英文或其他语言后，按钮位置会变，必须重新校准。向导文案本身是中文。
+- 没有 IME 或 `SET_TEXT` 回退。系统「粘贴」气泡位置不同时，重新录 `searchBoxLongPress` 和 `pasteBubble`。
+- Android 10+ 进程不在前台时，写剪贴板可能失败，会话以 `WVC_0010` 结束。
+- `dispatchGesture` 只表示系统接受了手势。之后若收到 `status: cancelled` 的 `gesture` 事件，表示系统取消了这一笔。会话仍会继续，因为部分机型会在点击已经生效后仍回调取消。
+- 插件不知道对方是否接听。
+- 上一通还在进行时再次 `videoCall` / `voiceCall`，会替换旧会话，并对旧会话发出 `WVC_0019`。
+- Android 14–16：校准浮窗是 `specialUse` 前台服务。上架 Play 时保持 `PROPERTY_SPECIAL_USE_FGS_SUBTYPE` 不变，并在 Play Console 声明该特殊用途。
 
 ## 输入策略（固定）
 
@@ -101,7 +124,7 @@ flutter run
 
 - Android 无障碍能力很强、也很敏感。请仅为此用途开启。  
   服务只申请 `canPerformGestures`（不读取窗口内容树）。
-- 坐标与机型相关；微信大版本 UI 改版或分辨率 / 显示模式变化后请重新校准。
+- 坐标与机型相关；微信大版本 UI 改版、微信语言切换，或分辨率 / 显示模式变化后请重新校准。
 - 插件只负责自动拨打，**不**报告对方是否接听。
 
 ## Play Store / 前台服务说明

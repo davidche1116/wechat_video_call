@@ -20,4 +20,7 @@ object ErrorCodes {
     const val HANGUP_COORD_MISSING = "WVC_0016"
     const val BACK_LIMIT = "WVC_0017"
     const val NOT_IMPLEMENTED = "WVC_0018"
+
+    /** A new dial replaced a session that was still running. */
+    const val SESSION_REPLACED = "WVC_0019"
 }
