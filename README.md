@@ -18,9 +18,9 @@ WeChat modern versions block accessibility node trees and system paste may be un
 
 ## Requirements
 
-- Flutter >= 3.24 (developed on 3.47 stable)
-- Dart >= 3.13
-- Android `minSdk` 24
+- Flutter >= 3.50.0 (developed and tested on 3.50.1 stable)
+- Dart >= 3.14.0
+- Android `minSdk` 24, `compileSdk` / `targetSdk` 36
 - WeChat installed and logged in
 - Accessibility service + Overlay permission
 

@@ -1,14 +1,15 @@
 name: wechat_video_call_example
 description: Demo for wechat_video_call plugin — calibration wizard + dial flow.
 publish_to: 'none'
-version: 2.0.2
+version: 2.1.0
 
 environment:
-  sdk: ^3.13.4
+  sdk: ^3.14.0
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.1.0
   wechat_video_call:
     path: ../
 

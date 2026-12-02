@@ -1,6 +1,6 @@
 name: wechat_video_call
 description: Flutter plugin that dials WeChat video/voice calls via user-calibrated accessibility gestures.
-version: 2.0.2
+version: 2.1.0
 homepage: https://github.com/davidche1116/wechat_video_call
 repository: https://github.com/davidche1116/wechat_video_call
 issue_tracker: https://github.com/davidche1116/wechat_video_call/issues
@@ -11,8 +11,8 @@ topics:
   - video-call
 
 environment:
-  sdk: ^3.13.4
-  flutter: '>=3.24.0'
+  sdk: ^3.14.0
+  flutter: '>=3.50.0'
 
 dependencies:
   flutter:

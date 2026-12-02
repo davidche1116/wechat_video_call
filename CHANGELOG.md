@@ -1,3 +1,27 @@
+## 2.1.0
+
+### Changed
+
+- Require Dart `^3.14.0` and Flutter `>=3.50.0` (developed and verified on
+  Flutter 3.50.1 / Dart 3.14.0). Apps still on Flutter 3.47 / Dart 3.13 keep
+  resolving `2.0.2`.
+- Android build tooling matches the Flutter 3.50.1 template: Android Gradle
+  Plugin 9.3.1, Gradle 9.5.0, Kotlin 2.4.20, Java 17. `compileSdk` and
+  `targetSdk` stay 36; `minSdk` stays 24 (`flutter.minSdkVersion`).
+  `android.builtInKotlin=false` and `android.newDsl=false` stay set. Flutter's
+  Gradle plugin still needs that legacy DSL; AGP 9 prints deprecation warnings
+  for the flags, and turning them on breaks the build.
+- Example app depends on `material_ui` and imports
+  `package:material_ui/material_ui.dart`. `package:flutter/material.dart` is
+  deprecated in Flutter 3.50.
+- GitHub Actions pins Flutter 3.50.1 and builds the example APK.
+- Android unit test for `CallTiming.scaled` now expects the clamped delay
+  plus `pauseAfterStepMs`. Dial timing is unchanged.
+
+### Compatibility
+
+- Public Dart API and dial / calibration behaviour are unchanged.
+
 ## 2.0.2
 
 ### Fix
