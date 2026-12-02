@@ -57,6 +57,9 @@ class WvcErrorCodes {
   /// Feature not implemented (`WVC_0018`).
   static const notImplemented = 'WVC_0018';
 
+  /// A new dial replaced a session that was still running (`WVC_0019`).
+  static const sessionReplaced = 'WVC_0019';
+
   /// Localized (zh-CN) message for a code; falls back to the code itself.
   static String messageFor(String code) {
     switch (code) {
@@ -96,6 +99,8 @@ class WvcErrorCodes {
         return '微信版本不支持该操作';
       case notImplemented:
         return '功能未实现';
+      case sessionReplaced:
+        return '已有拨打被新会话替换';
       default:
         return code;
     }

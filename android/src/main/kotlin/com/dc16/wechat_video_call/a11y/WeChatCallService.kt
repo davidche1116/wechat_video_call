@@ -17,6 +17,7 @@ import com.dc16.wechat_video_call.config.ConfigStore
 import com.dc16.wechat_video_call.config.ErrorCodes
 import com.dc16.wechat_video_call.config.StepCoord
 import com.dc16.wechat_video_call.config.StepIds
+import com.dc16.wechat_video_call.config.isPackageInstalled
 import com.dc16.wechat_video_call.display.WeChatDisplay
 import java.util.concurrent.atomic.AtomicLong
 
@@ -59,6 +60,9 @@ class WeChatCallService : AccessibilityService() {
     }
 
     private val handler = Handler(Looper.getMainLooper())
+
+    /** Delayed calibration navigations. Cleared without aborting a dial session. */
+    private val prepareCallbacks = mutableListOf<Runnable>()
 
     private data class Planned(
         val id: String,
@@ -121,6 +125,23 @@ class WeChatCallService : AccessibilityService() {
 
     private fun clearWork() {
         handler.removeCallbacksAndMessages(null)
+        prepareCallbacks.clear()
+    }
+
+    /** Drops calibration-only delayed taps. Does not cancel an in-flight dial. */
+    fun cancelPrepare() {
+        prepareCallbacks.forEach { handler.removeCallbacks(it) }
+        prepareCallbacks.clear()
+    }
+
+    private fun postPrepare(delayMs: Long, block: () -> Unit) {
+        lateinit var runnable: Runnable
+        runnable = Runnable {
+            prepareCallbacks.remove(runnable)
+            block()
+        }
+        prepareCallbacks.add(runnable)
+        handler.postDelayed(runnable, delayMs)
     }
 
     private fun scaled(ms: Int): Long {
@@ -161,12 +182,8 @@ class WeChatCallService : AccessibilityService() {
             cm.setPrimaryClip(ClipData.newPlainText("wechat_search", text))
             true
         } catch (e: Exception) {
+            // Caller emits a single sessionFailed. Emitting here as well doubled the event.
             Log.e(TAG, "clipboard write failed: ${e.message}")
-            PluginEventBus.emitFailed(
-                ErrorCodes.INPUT_FAILED,
-                StepIds.SEARCH_BOX_LONG_PRESS,
-                "剪贴板写入失败（Android 10+ 限制后台写入）",
-            )
             false
         }
     }
@@ -218,53 +235,47 @@ class WeChatCallService : AccessibilityService() {
      */
     fun prepareForStep(stepId: String): Boolean {
         val config = ConfigStore(this).loadOrInit()
+        cancelPrepare()
         if (!openWeChat()) return false
-        val h = handler
         when (stepId) {
             StepIds.SEARCH_ICON -> {
                 // Just ensure WeChat is foreground.
             }
             StepIds.SEARCH_BOX_LONG_PRESS -> {
                 if (config.hasCoord(StepIds.SEARCH_ICON)) {
-                    h.postDelayed(
-                        { debugTap(StepIds.SEARCH_ICON, openWeChatFirst = false) },
-                        PREPARE_STEP_DELAY_MS,
-                    )
+                    postPrepare(PREPARE_STEP_DELAY_MS) {
+                        debugTap(StepIds.SEARCH_ICON, openWeChatFirst = false)
+                    }
                 }
             }
             StepIds.PASTE_BUBBLE -> {
                 if (config.hasCoord(StepIds.SEARCH_ICON)) {
-                    h.postDelayed(
-                        { debugTap(StepIds.SEARCH_ICON, openWeChatFirst = false) },
-                        PREPARE_STEP_DELAY_MS,
-                    )
+                    postPrepare(PREPARE_STEP_DELAY_MS) {
+                        debugTap(StepIds.SEARCH_ICON, openWeChatFirst = false)
+                    }
                 }
                 val lpDelay = if (config.hasCoord(StepIds.SEARCH_ICON)) PREPARE_SEARCH_TO_LP_MS else PREPARE_STEP_DELAY_MS
                 if (config.hasCoord(StepIds.SEARCH_BOX_LONG_PRESS)) {
-                    h.postDelayed(
-                        { debugTap(StepIds.SEARCH_BOX_LONG_PRESS, openWeChatFirst = false) },
-                        lpDelay,
-                    )
+                    postPrepare(lpDelay) {
+                        debugTap(StepIds.SEARCH_BOX_LONG_PRESS, openWeChatFirst = false)
+                    }
                 }
             }
             StepIds.SEARCH_RESULT -> {
                 if (config.hasCoord(StepIds.SEARCH_ICON)) {
-                    h.postDelayed(
-                        { debugTap(StepIds.SEARCH_ICON, openWeChatFirst = false) },
-                        PREPARE_STEP_DELAY_MS,
-                    )
+                    postPrepare(PREPARE_STEP_DELAY_MS) {
+                        debugTap(StepIds.SEARCH_ICON, openWeChatFirst = false)
+                    }
                 }
                 if (config.hasCoord(StepIds.SEARCH_BOX_LONG_PRESS)) {
-                    h.postDelayed(
-                        { debugTap(StepIds.SEARCH_BOX_LONG_PRESS, openWeChatFirst = false) },
-                        PREPARE_SEARCH_TO_LP_MS,
-                    )
+                    postPrepare(PREPARE_SEARCH_TO_LP_MS) {
+                        debugTap(StepIds.SEARCH_BOX_LONG_PRESS, openWeChatFirst = false)
+                    }
                 }
                 if (config.hasCoord(StepIds.PASTE_BUBBLE)) {
-                    h.postDelayed(
-                        { debugTap(StepIds.PASTE_BUBBLE, openWeChatFirst = false) },
-                        PREPARE_PASTE_CHAIN_MS,
-                    )
+                    postPrepare(PREPARE_PASTE_CHAIN_MS) {
+                        debugTap(StepIds.PASTE_BUBBLE, openWeChatFirst = false)
+                    }
                 }
             }
             StepIds.PLUS_BUTTON, StepIds.VIDEO_MENU, StepIds.VIDEO_CONFIRM,
@@ -297,6 +308,20 @@ class WeChatCallService : AccessibilityService() {
             PluginEventBus.emitFailed(ErrorCodes.BLANK_NAME, null, "联系人名称为空")
             return false
         }
+        if (active) {
+            val oldId = sessionId
+            val step = currentStepId()
+            active = false
+            clearWork()
+            sessionId = 0L
+            PluginEventBus.emitFailed(
+                ErrorCodes.SESSION_REPLACED,
+                step,
+                "已有拨打被新会话替换",
+                oldId,
+            )
+        }
+        cancelPrepare()
         if (PluginEventBus.calibrationActive) {
             PluginEventBus.emitFailed(
                 ErrorCodes.CALIBRATION_IN_PROGRESS,
@@ -356,7 +381,11 @@ class WeChatCallService : AccessibilityService() {
         plan = built
 
         if (!writeClipboard(trimmed)) {
-            fail(ErrorCodes.INPUT_FAILED, StepIds.SEARCH_BOX_LONG_PRESS, "剪贴板写入失败")
+            fail(
+                ErrorCodes.INPUT_FAILED,
+                StepIds.SEARCH_BOX_LONG_PRESS,
+                "剪贴板写入失败（Android 10+ 可能限制非前台写入）",
+            )
             return false
         }
         PluginEventBus.emit(
@@ -435,14 +464,7 @@ class WeChatCallService : AccessibilityService() {
 
     private fun isAccessibilityEnabledInternal(): Boolean = instance != null
 
-    fun isWeChatInstalled(): Boolean {
-        return try {
-            packageManager.getPackageInfo(WECHAT_PKG, 0)
-            true
-        } catch (_: Exception) {
-            false
-        }
-    }
+    fun isWeChatInstalled(): Boolean = isPackageInstalled(WECHAT_PKG)
 
     private fun openWeChat(): Boolean {
         return try {
@@ -629,10 +651,15 @@ class WeChatCallService : AccessibilityService() {
     private fun dispatchGestureAt(x: Float, y: Float, durationMs: Long): Boolean {
         return try {
             if (instance == null) return false
-            val path = Path().apply { moveTo(x, y) }
-            // Keep keepAlive=false for taps; long-press uses longer duration.
-            val stroke = GestureDescription.StrokeDescription(path, 0, durationMs)
-            val gesture = GestureDescription.Builder().addStroke(stroke).build()
+            val snap = WeChatDisplay.snapshot(this)
+            val stroke = WeChatDisplay.tapStroke(x, y, snap)
+            val path = Path().apply {
+                moveTo(stroke.x, stroke.y)
+                lineTo(stroke.endX, stroke.endY)
+            }
+            val gestureStroke = GestureDescription.StrokeDescription(path, 0, durationMs)
+            val gesture = GestureDescription.Builder().addStroke(gestureStroke).build()
+            val sid = sessionId
             dispatchGesture(
                 gesture,
                 object : GestureResultCallback() {
@@ -642,7 +669,19 @@ class WeChatCallService : AccessibilityService() {
 
                     override fun onCancelled(gestureDescription: GestureDescription?) {
                         super.onCancelled(gestureDescription)
-                        Log.w(TAG, "gesture cancelled at $x,$y")
+                        Log.w(TAG, "gesture cancelled at ${stroke.x},${stroke.y}")
+                        // Some OEMs cancel after a tap that still landed. Aborting
+                        // here would break those devices, so report it and continue.
+                        if (active && sessionId == sid) {
+                            PluginEventBus.emit(
+                                "gesture",
+                                mapOf(
+                                    "status" to "cancelled",
+                                    "x" to stroke.x,
+                                    "y" to stroke.y,
+                                ),
+                            )
+                        }
                     }
                 },
                 handler,

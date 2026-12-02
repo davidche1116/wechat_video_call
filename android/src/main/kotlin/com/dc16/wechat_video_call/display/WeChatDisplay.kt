@@ -102,4 +102,22 @@ object WeChatDisplay {
         }
         return Pair(x, y)
     }
+
+    /**
+     * Clamp a tap into the screen and give it a 1px stroke.
+     * A path that is only [android.graphics.Path.moveTo] has zero length and
+     * [android.accessibilityservice.GestureDescription] rejects it on some API levels.
+     * Points outside the screen throw from `dispatchGesture`.
+     */
+    data class TapStroke(val x: Float, val y: Float, val endX: Float, val endY: Float)
+
+    fun tapStroke(x: Float, y: Float, snap: Snapshot): TapStroke {
+        val maxX = (snap.widthPx - 1).coerceAtLeast(0).toFloat()
+        val maxY = (snap.heightPx - 1).coerceAtLeast(0).toFloat()
+        val cx = x.coerceIn(0f, maxX)
+        val cy = y.coerceIn(0f, maxY)
+        val endX = (cx + 1f).coerceAtMost(maxX)
+        val endY = if (endX != cx) cy else (cy + 1f).coerceAtMost(maxY)
+        return TapStroke(cx, cy, endX, endY)
+    }
 }

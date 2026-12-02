@@ -1,7 +1,9 @@
 package com.dc16.wechat_video_call
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -9,8 +11,10 @@ import com.dc16.wechat_video_call.a11y.WeChatCallService
 import com.dc16.wechat_video_call.config.CallConfig
 import com.dc16.wechat_video_call.config.ConfigStore
 import com.dc16.wechat_video_call.config.ErrorCodes
+import com.dc16.wechat_video_call.config.ServiceMatcher
 import com.dc16.wechat_video_call.config.StepCoord
 import com.dc16.wechat_video_call.config.StepIds
+import com.dc16.wechat_video_call.config.isPackageInstalled
 import com.dc16.wechat_video_call.overlay.CalibrationOverlayService
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
@@ -39,6 +43,16 @@ class WeChatVideoCallPlugin :
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        context?.let { ctx ->
+            runCatching {
+                ctx.startService(
+                    Intent(ctx, CalibrationOverlayService::class.java).apply {
+                        action = CalibrationOverlayService.ACTION_STOP
+                    },
+                )
+            }
+        }
+        WeChatCallService.instance?.cancelPrepare()
         methodChannel.setMethodCallHandler(null)
         eventChannel.setStreamHandler(null)
         context = null
@@ -177,15 +191,16 @@ class WeChatVideoCallPlugin :
             Settings.Secure.ACCESSIBILITY_ENABLED,
             0,
         ) == 1
-        if (!enabled) return false
-        val expected = "${ctx.packageName}/com.dc16.wechat_video_call.a11y.WeChatCallService"
+        if (!enabled) return WeChatCallService.instance != null
         val enabledServices = Settings.Secure.getString(
             ctx.contentResolver,
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-        ) ?: return WeChatCallService.instance != null
-        return enabledServices.split(':').any {
-            it.equals(expected, ignoreCase = true)
-        } || WeChatCallService.instance != null
+        )
+        return ServiceMatcher.isEnabled(
+            enabledServices,
+            ctx.packageName,
+            WeChatCallService::class.java.name,
+        ) || WeChatCallService.instance != null
     }
 
     private fun isOverlayPermissionEnabled(): Boolean {
@@ -193,14 +208,8 @@ class WeChatVideoCallPlugin :
         return Settings.canDrawOverlays(ctx)
     }
 
-    private fun isWeChatInstalled(ctx: Context): Boolean {
-        return try {
-            ctx.packageManager.getPackageInfo(WeChatCallService.WECHAT_PKG, 0)
-            true
-        } catch (_: Exception) {
-            false
-        }
-    }
+    private fun isWeChatInstalled(ctx: Context): Boolean =
+        ctx.isPackageInstalled(WeChatCallService.WECHAT_PKG)
 
     private fun requestAccessibility(result: MethodChannel.Result) {
         val ctx = context ?: run {
@@ -373,9 +382,12 @@ class WeChatVideoCallPlugin :
     private fun requestPostNotificationsIfNeeded() {
         if (Build.VERSION.SDK_INT < 33) return
         val activity = activityBinding?.activity ?: return
+        val granted = activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted) return
         runCatching {
             activity.requestPermissions(
-                arrayOf("android.permission.POST_NOTIFICATIONS"),
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
                 REQ_POST_NOTIFICATIONS,
             )
         }

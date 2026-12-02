@@ -51,7 +51,14 @@ class _DemoHomePageState extends State<DemoHomePage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _sub = WeChatVideoCall.events.listen((e) {
-      _appendLog('[${e.type}] ${e.data}');
+      final code = e.errorCode;
+      final message = e.message;
+      final detail = [
+        ?code,
+        ?message,
+        if (code == null && message == null) '${e.data}',
+      ].join(' ');
+      _appendLog('[${e.type}] $detail');
     });
     _refresh();
   }

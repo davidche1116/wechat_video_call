@@ -33,4 +33,21 @@ class WeChatDisplayResolveTest {
         val (_, y) = WeChatDisplay.resolve(0.0, 1.0, null, snap)
         assertEquals(2400f, y, 0.01f)
     }
+
+    @Test
+    fun `tap stroke clamps into the screen and has length`() {
+        val stroke = WeChatDisplay.tapStroke(-20f, 9000f, snap)
+        assertEquals(0f, stroke.x, 0.01f)
+        assertEquals(2399f, stroke.y, 0.01f)
+        assertEquals(1f, stroke.endX, 0.01f)
+        assertEquals(stroke.y, stroke.endY, 0.01f)
+    }
+
+    @Test
+    fun `tap stroke at the right edge steps down instead of off screen`() {
+        val stroke = WeChatDisplay.tapStroke(1080f, 10f, snap)
+        assertEquals(1079f, stroke.x, 0.01f)
+        assertEquals(1079f, stroke.endX, 0.01f)
+        assertEquals(11f, stroke.endY, 0.01f)
+    }
 }

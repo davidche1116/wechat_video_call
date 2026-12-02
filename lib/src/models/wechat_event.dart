@@ -63,7 +63,11 @@ abstract final class WvcEventTypes {
   /// Session aborted (payload: errorCode, stepId, message).
   static const sessionFailed = 'sessionFailed';
 
-  /// Raw gesture dispatch (payload: action, x, y, source, durationMs).
+  /// Raw gesture dispatch.
+  ///
+  /// Payload: `action`, `x`, `y`, `source`, `durationMs`. A later event with
+  /// `status: cancelled` means the system dropped that stroke. The session
+  /// still continues, because some devices cancel a tap that did land.
   static const gesture = 'gesture';
 
   /// Calibration wizard step lifecycle (payload: phase, stepId).
