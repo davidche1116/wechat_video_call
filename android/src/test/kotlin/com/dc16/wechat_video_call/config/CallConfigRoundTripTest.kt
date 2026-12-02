@@ -20,8 +20,8 @@ class CallConfigRoundTripTest {
     fun `timing scaled multiplies and adds pause`() {
         val timing = CallTiming(delayScale = 2.0, pauseAfterStepMs = 100)
         assertEquals(1100L, timing.scaled(500, 2.0))
-        // invalid scale falls back to 1.0; ms clamped into 200..1000
-        assertEquals(200L, timing.scaled(0, 0.0))
+        // invalid scale falls back to 1.0; ms clamped into 200..1000, then pause is added
+        assertEquals(300L, timing.scaled(0, 0.0))
     }
 
     @Test

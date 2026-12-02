@@ -18,9 +18,9 @@ Flutter 插件：在 Android 上通过**用户校准的手势坐标**自动拨�
 
 ## 环境要求
 
-- Flutter >= 3.24（开发于 3.47 stable）
-- Dart >= 3.13
-- Android `minSdk` 24
+- Flutter >= 3.50.0（开发与验证于 3.50.1 stable）
+- Dart >= 3.14.0
+- Android `minSdk` 24，`compileSdk` / `targetSdk` 36
 - 已安装并登录微信
 - 无障碍服务 + 悬浮窗权限
 

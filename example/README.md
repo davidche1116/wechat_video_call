@@ -3,14 +3,17 @@
 Minimal host for the `wechat_video_call` plugin. The demo only calls plugin APIs —
 permissions, the native floating calibration wizard, config import/export, and dialing all live inside the plugin.
 
+## Requirements
+
+- Flutter >= 3.50.0 / Dart >= 3.14.0 (tested on Flutter 3.50.1)
+- Android device or emulator, `minSdk` 24, with WeChat installed and logged in
+
 ## Run
 
 ```bash
 cd example
 flutter run
 ```
-
-Requires an Android device/emulator with WeChat installed and logged in.
 
 ## Feature tour
 

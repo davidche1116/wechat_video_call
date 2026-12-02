@@ -736,8 +736,8 @@ class CalibrationOverlayService : Service() {
         if (hasExisting) {
             // Prefill for fine-tune only — require a tap or nudge before confirm
             // so the previous coordinates cannot be saved by accident.
-            pendingPx = existing.pixelX!!
-            pendingPy = existing.pixelY!!
+            pendingPx = existing.pixelX
+            pendingPy = existing.pixelY
             pendingFx = existing.fx
             pendingFy = existing.fy
             recordArmed = false

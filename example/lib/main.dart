@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wechat_video_call/wechat_video_call.dart';
 
 /// Thin demo host: ONLY calls [WeChatVideoCall] plugin APIs.
